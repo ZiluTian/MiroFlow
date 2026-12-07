@@ -1,0 +1,6 @@
+name: "tool-arxiv"
+tool_command: "python"
+args:
+  - "-m"
+  - "src.tool.mcp_servers.arxiv_mcp_server"
+env: {}
