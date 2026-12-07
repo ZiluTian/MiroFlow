@@ -132,10 +132,11 @@ def _format_article(item: dict, index: int | None = None) -> str:
 
 @mcp.tool()
 async def acm_search(
-    query: str,
+    query: str = "",
     max_results: int = 5,
     year_from: int | None = None,
     sort_by: str = "relevance",
+    venue: str = "",
 ) -> str:
     """Search ACM Digital Library articles (journals and conference proceedings)
     published by the Association for Computing Machinery.
@@ -147,20 +148,28 @@ async def acm_search(
     and citation count. Does NOT cover ACM editorial content (Spotlights,
     news, blog posts) -- use web browsing/scraping tools for those.
 
+    At least one of `query` or `venue` must be provided.
+
     Args:
-        query: Search terms, e.g. "neural processing unit accelerator" or
-            "transformer inference edge devices".
+        query: Search terms, e.g. "neural processing unit accelerator".
+            Optional if venue is given.
         max_results: Maximum number of articles to return (1-50). Defaults to 5.
         year_from: Optional earliest publication year filter, e.g. 2023.
         sort_by: "relevance" (default) or "pub-date" (newest first).
+        venue: Optional venue/proceedings filter matched against the
+            publication container title, e.g. "ASPLOS", or for SIGMOD use
+            "Proceedings of the ACM on Management of Data" (2023-present) or
+            "Management of Data" (older SIGMOD proceedings).
 
     Returns:
         Formatted list of ACM articles. Returns an error message if the
         search fails.
     """
     max_results = max(1, min(int(max_results), 50))
+    if not query and not venue:
+        return "[ERROR]: Provide at least one of 'query' or 'venue'."
+
     params = {
-        "query.bibliographic": query,
         "filter": f"prefix:{ACM_PREFIX}",
         "rows": max_results,
         "sort": "pub-date" if sort_by.lower().strip() == "pub-date" else "relevance",
@@ -168,6 +177,10 @@ async def acm_search(
         "select": "DOI,title,author,container-title,published,published-print,"
         "published-online,issued,created,type,abstract,URL,is-referenced-by-count",
     }
+    if query:
+        params["query.bibliographic"] = query
+    if venue:
+        params["query.container-title"] = venue
     if year_from:
         try:
             year = int(year_from)
@@ -183,10 +196,10 @@ async def acm_search(
     items = (data.get("message") or {}).get("items") or []
     total = (data.get("message") or {}).get("total-results", "?")
     if not items:
-        return f"No ACM articles found for query: {query}"
+        return f"No ACM articles found for query: {query or venue}"
 
     parts = [
-        f"ACM article search results for '{query}' "
+        f"ACM article search results for '{query or venue}' "
         f"({total} total matches, showing {len(items)}):",
         "",
     ]

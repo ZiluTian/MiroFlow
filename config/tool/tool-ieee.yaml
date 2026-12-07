@@ -1,0 +1,6 @@
+name: "tool-ieee"
+tool_command: "python"
+args:
+  - "-m"
+  - "src.tool.mcp_servers.ieee_mcp_server"
+env: {}
