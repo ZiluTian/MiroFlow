@@ -30,7 +30,10 @@ dependencies = [
     "requests>=2.32.4",
     "filetype>=1.2.0",
     "Pillow",
-    "pyzmq"
+    "pyzmq",
+    # pyzmq's asyncio integration needs tornado on Windows (ProactorEventLoop
+    # does not implement add_reader); required by src/logging/logger.py
+    "tornado>=6.1; sys_platform == 'win32'"
 ]
 
 [build-system]

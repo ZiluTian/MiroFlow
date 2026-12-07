@@ -4,6 +4,8 @@
 
 import argparse
 import os
+import shutil
+import sys
 import tempfile
 import aiohttp
 import atexit
@@ -101,10 +103,19 @@ async def read_file(uri: str) -> str:
     tool_name = "convert_to_markdown"
     arguments = {"uri": uri}
 
-    server_params = StdioServerParameters(
-        command="uv",
-        args=["run", "--active", "--", "markitdown-mcp"],
-    )
+    # Prefer `uv run` when uv is on PATH; otherwise fall back to the current
+    # interpreter (works when markitdown-mcp is installed in the active venv,
+    # e.g. on machines without uv installed).
+    if shutil.which("uv"):
+        server_params = StdioServerParameters(
+            command="uv",
+            args=["run", "--active", "--", "markitdown-mcp"],
+        )
+    else:
+        server_params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "markitdown_mcp"],
+        )
 
     result_content = ""
     try:
