@@ -37,6 +37,12 @@ ARXIV_NS = "{http://arxiv.org/schemas/atom}"
 _last_request_ts = 0.0
 _MIN_REQUEST_INTERVAL_S = 3.0
 
+# arXiv still returns 429 for bursty clients even at the recommended pacing
+# (observed in ablation runs: 5 of 9 calls rate-limited). Retry transient
+# 429/5xx with exponential backoff instead of surfacing the error to the agent.
+_MAX_RETRIES = 3
+_RETRY_BACKOFF_S = (5.0, 10.0, 20.0)
+
 
 def _throttle():
     """Ensure a minimum interval between arXiv API requests."""
@@ -48,17 +54,33 @@ def _throttle():
 
 
 def _fetch_arxiv(params: dict) -> str:
-    _throttle()
-    resp = requests.get(
-        ARXIV_API_URL,
-        params=params,
-        headers={
-            "User-Agent": "MiroFlow-arxiv-mcp-server/0.1 (research agent tool)"
-        },
-        timeout=60,
-    )
-    resp.raise_for_status()
-    return resp.text
+    last_resp = None
+    for attempt in range(_MAX_RETRIES + 1):
+        _throttle()
+        last_resp = requests.get(
+            ARXIV_API_URL,
+            params=params,
+            headers={
+                "User-Agent": "MiroFlow-arxiv-mcp-server/0.1 (research agent tool)"
+            },
+            timeout=60,
+        )
+        transient = last_resp.status_code == 429 or last_resp.status_code >= 500
+        if transient and attempt < _MAX_RETRIES:
+            wait = _RETRY_BACKOFF_S[min(attempt, len(_RETRY_BACKOFF_S) - 1)]
+            retry_after = last_resp.headers.get("Retry-After")
+            if retry_after:
+                try:
+                    wait = max(wait, float(retry_after))
+                except ValueError:
+                    pass
+            time.sleep(wait)
+            continue
+        last_resp.raise_for_status()
+        return last_resp.text
+    # Unreachable: the final attempt either returns or raises above
+    last_resp.raise_for_status()
+    return ""
 
 
 def _parse_entry(entry: ET.Element) -> dict:
@@ -131,6 +153,13 @@ async def arxiv_search(
     syntax in `query`: plain terms search all fields; you can also use field
     prefixes like `ti:` (title), `au:` (author), `abs:` (abstract),
     `cat:` (category, e.g. cat:cs.AR), and boolean operators AND/OR/ANDNOT.
+
+    Precision tip: bare keywords often match unrelated fields -- e.g.
+    "accelerator" alone surfaces particle-physics papers (physics.acc-ph).
+    For computer-architecture/hardware topics, restrict the search with a
+    category and/or title field, e.g. "cat:cs.AR AND ti:accelerator" or
+    "ti:transformer AND abs:NPU AND cat:cs.AR", before falling back to
+    broader queries.
 
     Args:
         query: Search query, e.g. "neural processing unit accelerator" or
