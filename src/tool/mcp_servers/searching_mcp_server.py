@@ -5,6 +5,7 @@
 import sys
 import os
 import json
+import shutil
 import requests
 import datetime
 import calendar
@@ -127,7 +128,10 @@ async def google_search(
         arguments["location"] = location
     if tbs:
         arguments["tbs"] = tbs
-    if IS_MIRO_API:
+    # Prefer the npm serper MCP server when Node.js/npx is available;
+    # otherwise fall back to the bundled pure-Python serper MCP server
+    # (same Serper REST API, no Node.js required).
+    if IS_MIRO_API or not shutil.which("npx"):
         server_params = StdioServerParameters(
             command=sys.executable,
             args=["-m", "src.tool.mcp_servers.miroapi_serper_mcp_server"],

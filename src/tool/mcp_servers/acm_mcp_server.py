@@ -157,9 +157,13 @@ async def acm_search(
         year_from: Optional earliest publication year filter, e.g. 2023.
         sort_by: "relevance" (default) or "pub-date" (newest first).
         venue: Optional venue/proceedings filter matched against the
-            publication container title, e.g. "ASPLOS", or for SIGMOD use
-            "Proceedings of the ACM on Management of Data" (2023-present) or
-            "Management of Data" (older SIGMOD proceedings).
+            publication container title. Use the FULL proceedings name, not
+            just the acronym: e.g. "International Conference on Architectural
+            Support for Programming Languages and Operating Systems" (ASPLOS)
+            or "Proceedings of the ACM on Management of Data" (SIGMOD
+            2023+; use "Management of Data" for older SIGMOD proceedings).
+            Bare acronyms like "ASPLOS" only match proceedings whose title
+            literally contains the acronym (mostly older volumes).
 
     Returns:
         Formatted list of ACM articles. Returns an error message if the
